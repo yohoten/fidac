@@ -8,7 +8,6 @@ venv/
 env/
 
 .streamlit/secrets.toml
-
 .vscode/
 .idea/
 .DS_Store

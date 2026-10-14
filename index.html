@@ -3,392 +3,1093 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>🚗 重庆上市车企财务智能预警研究 · FIDAC</title>
-<meta name="description" content="基于 K-Means 聚类与多模型时序预测的重庆上市车企财务智能预警研究——赛力斯外部协同经营模式对标长安自主研发模式。第六届重庆市大学生企业财务大数据智能决策应用赛参赛作品。">
+<title>FIDAC · 重庆上市车企财务智能预警研究</title>
+<meta name="description" content="基于 K-Means 聚类与多模型时序预测的重庆上市车企财务智能预警研究——赛力斯外部协同经营模式对标长安自主研发模式。8 家 A 股乘用车整车厂、6 模型时序预测、2026Q1 样本外回测，配套 6 页 Streamlit 在线看板。">
 <style>
-  :root {
-    --bg-deep: #001830;
-    --bg-card: rgba(8, 32, 62, 0.55);
-    --line: rgba(56, 189, 248, 0.22);
-    --line-strong: rgba(56, 189, 248, 0.55);
-    --cyan: #38bdf8;
-    --amber: #fbbf24;
-    --green: #34d399;
-    --red: #fb7185;
-    --purple: #a78bfa;
-    --text-main: #e2e8f0;
-    --text-dim: #7d93b8;
-    --glow: 0 0 18px rgba(56, 189, 248, 0.15);
+  /* ============ 设计令牌 ============ */
+  :root{
+    --bg-0:#040b16;
+    --bg-1:#071322;
+    --panel:rgba(13,30,54,.66);
+    --panel-solid:#0c1c33;
+    --line:rgba(56,189,248,.16);
+    --line-strong:rgba(56,189,248,.48);
+    --cyan:#38bdf8;
+    --cyan-soft:#7dd3fc;
+    --amber:#fbbf24;
+    --green:#34d399;
+    --red:#fb7185;
+    --violet:#a78bfa;
+    --tx:#e6eefb;
+    --tx-dim:#8ba3c7;
+    --tx-faint:#61789e;
+    --radius:16px;
+    --shadow:0 18px 46px -18px rgba(0,0,0,.75);
+    --ring:0 0 0 1px rgba(56,189,248,.10) inset;
   }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", Arial, sans-serif;
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    background:var(--bg-0);
+    color:var(--tx);
+    line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  /* 背景光效 */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
     background:
-      radial-gradient(1200px 600px at 15% -10%, rgba(56,189,248,.10), transparent 60%),
-      radial-gradient(1000px 500px at 110% 0%, rgba(167,139,250,.07), transparent 55%),
-      linear-gradient(160deg, #001830 0%, #00264d 45%, #001224 100%);
-    color: var(--text-main);
-    min-height: 100vh;
-    line-height: 1.7;
+      radial-gradient(900px 520px at 12% -8%, rgba(56,189,248,.16), transparent 62%),
+      radial-gradient(760px 460px at 92% 4%, rgba(167,139,250,.12), transparent 60%),
+      radial-gradient(1100px 700px at 50% 108%, rgba(52,211,153,.07), transparent 65%),
+      linear-gradient(172deg,#040b16 0%,#071a30 46%,#050f20 100%);
   }
-  .container { max-width: 1100px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+  body::after{
+    content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.35;
+    background-image:linear-gradient(rgba(56,189,248,.05) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(56,189,248,.05) 1px,transparent 1px);
+    background-size:56px 56px;
+    mask-image:radial-gradient(circle at 50% 20%,#000 0%,transparent 78%);
+    -webkit-mask-image:radial-gradient(circle at 50% 20%,#000 0%,transparent 78%);
+  }
 
-  header { text-align: center; margin-bottom: 2.2rem; }
-  .dash-title {
-    font-size: 2.1rem; font-weight: 800; letter-spacing: 0.06em;
-    background: linear-gradient(90deg, #7dd3fc 0%, #38bdf8 30%, #a78bfa 65%, #7dd3fc 100%);
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    margin-bottom: 0.5rem;
-  }
-  .dash-sub { color: var(--text-dim); font-size: 0.98rem; letter-spacing: 0.14em; }
-  .dash-sub b { color: var(--amber); font-weight: 700; }
-  .dash-divider {
-    height: 2px; margin: 1.1rem auto 0; width: 80%;
-    background: linear-gradient(90deg, transparent, rgba(56,189,248,.6), rgba(167,139,250,.6), transparent);
-    border-radius: 2px;
-  }
-  .repo-badge { margin-top: 1rem; display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
-  .badge {
-    display: inline-block; padding: 0.25rem 0.9rem; border-radius: 999px;
-    background: rgba(56,189,248,.10); border: 1px solid var(--line-strong);
-    color: var(--cyan); font-size: 0.8rem; letter-spacing: 0.04em;
-  }
-  .badge.warn { color: var(--amber); background: rgba(251,191,36,.10); border-color: rgba(251,191,36,.4); }
-  .badge.ok { color: var(--green); background: rgba(52,211,153,.10); border-color: rgba(52,211,153,.4); }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 1.5rem}
 
-  section { margin-bottom: 2.2rem; }
-  .block-title {
-    font-size: 1.15rem; font-weight: 700; letter-spacing: 0.06em; color: var(--cyan);
-    border-left: 4px solid var(--cyan); padding-left: 0.7rem; margin-bottom: 1rem;
+  /* ============ 顶部导航 ============ */
+  .progress{position:fixed;top:0;left:0;height:2px;width:0;z-index:60;
+    background:linear-gradient(90deg,var(--cyan),var(--violet),var(--green));
+    box-shadow:0 0 12px rgba(56,189,248,.7);transition:width .1s linear}
+  nav{
+    position:sticky;top:0;z-index:50;
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    background:rgba(4,11,22,.78);
+    border-bottom:1px solid var(--line);
   }
-  .card {
-    background: var(--bg-card);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    box-shadow: var(--glow), inset 0 1px 0 rgba(255,255,255,.05);
-    padding: 1.3rem 1.4rem;
-    transition: transform .18s ease, border-color .18s ease;
+  .nav-inner{max-width:1180px;margin:0 auto;padding:.55rem 1.5rem;
+    display:flex;align-items:center;gap:1rem}
+  .brand{display:flex;align-items:center;gap:.55rem;font-weight:800;letter-spacing:.08em;
+    font-size:.95rem;white-space:nowrap;
+    background:linear-gradient(90deg,var(--cyan-soft),var(--violet));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .brand-dot{width:9px;height:9px;border-radius:50%;background:var(--cyan);
+    box-shadow:0 0 12px var(--cyan);animation:pulse 2.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}
+  .nav-links{display:flex;gap:.15rem;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+  .nav-links::-webkit-scrollbar{display:none}
+  .nav-links a{
+    color:var(--tx-dim);text-decoration:none;font-size:.83rem;padding:.35rem .68rem;
+    border-radius:8px;white-space:nowrap;transition:.2s;border:1px solid transparent}
+  .nav-links a:hover{color:var(--cyan);background:rgba(56,189,248,.08)}
+  .nav-links a.active{color:var(--cyan);border-color:var(--line-strong);background:rgba(56,189,248,.10)}
+  .menu-btn{display:none;margin-left:auto;background:none;border:1px solid var(--line-strong);
+    color:var(--cyan);border-radius:8px;padding:.3rem .6rem;font-size:.8rem;cursor:pointer}
+
+  /* ============ 通用块 ============ */
+  section{padding:3.4rem 0;scroll-margin-top:64px}
+  .sec-head{display:flex;align-items:baseline;gap:.7rem;margin-bottom:1.4rem;flex-wrap:wrap}
+  .sec-idx{font-size:.75rem;letter-spacing:.16em;color:var(--tx-faint);font-weight:700;
+    border:1px solid var(--line);border-radius:6px;padding:.12rem .5rem}
+  .sec-title{font-size:1.32rem;font-weight:800;letter-spacing:.02em;
+    display:flex;align-items:center;gap:.55rem}
+  .sec-title::before{content:"";width:4px;height:1.05rem;border-radius:3px;
+    background:linear-gradient(180deg,var(--cyan),var(--violet))}
+  .sec-note{font-size:.83rem;color:var(--tx-faint)}
+
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:1.35rem 1.5rem;box-shadow:var(--shadow),var(--ring);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
   }
-  .card:hover { transform: translateY(-2px); border-color: var(--line-strong); }
-  .desc { color: var(--text-main); }
-  .desc .hl { color: var(--cyan); font-weight: 600; }
-  .desc .hl-amber { color: var(--amber); font-weight: 600; }
+  .card:hover{transform:translateY(-3px);border-color:var(--line-strong)}
 
-  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2.2rem; }
-  .kpi-card {
-    position: relative; padding: 1.1rem 1.2rem; overflow: hidden;
-    background: linear-gradient(145deg, rgba(8,32,62,.65), rgba(4,20,44,.35));
-    border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--glow);
+  p{color:var(--tx)}
+  .lead{font-size:.97rem}
+  .hl{color:var(--cyan-soft);font-weight:700}
+  .hl-a{color:var(--amber);font-weight:700}
+  .hl-g{color:var(--green);font-weight:700}
+  .hl-r{color:var(--red);font-weight:700}
+
+  /* ============ Hero ============ */
+  header{padding:4.6rem 0 3.2rem;text-align:center;position:relative}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:.5rem;font-size:.78rem;letter-spacing:.16em;
+    color:var(--cyan);border:1px solid var(--line-strong);border-radius:999px;
+    padding:.32rem 1rem;background:rgba(56,189,248,.07);margin-bottom:1.5rem}
+  h1{
+    font-size:clamp(1.85rem,4.4vw,3.05rem);line-height:1.28;font-weight:800;letter-spacing:.01em;
+    background:linear-gradient(96deg,#7dd3fc 0%,#38bdf8 26%,#a78bfa 58%,#34d399 88%,#7dd3fc 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    margin-bottom:.9rem}
+  .sub{font-size:1rem;color:var(--tx-dim);letter-spacing:.05em}
+  .sub b{color:var(--amber);font-weight:700}
+  .question{
+    max-width:800px;margin:1.9rem auto 0;padding:1rem 1.4rem;border-radius:14px;
+    background:linear-gradient(135deg,rgba(251,191,36,.10),rgba(56,189,248,.07));
+    border:1px solid rgba(251,191,36,.30);font-size:.95rem}
+  .question .q-label{font-size:.74rem;letter-spacing:.18em;color:var(--amber);
+    display:block;margin-bottom:.3rem;font-weight:700}
+
+  .cta{display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap;margin-top:2rem}
+  .btn{
+    display:inline-flex;align-items:center;gap:.45rem;text-decoration:none;
+    padding:.6rem 1.25rem;border-radius:10px;font-size:.88rem;font-weight:600;transition:.2s;
+    border:1px solid var(--line-strong);color:var(--cyan);background:rgba(56,189,248,.08)}
+  .btn:hover{background:rgba(56,189,248,.18);transform:translateY(-2px)}
+  .btn.primary{
+    background:linear-gradient(135deg,rgba(56,189,248,.28),rgba(167,139,250,.24));
+    border-color:rgba(56,189,248,.6);color:#fff}
+  .btn.ghost{color:var(--tx-dim);border-color:var(--line);background:rgba(255,255,255,.03)}
+  .btn.ghost:hover{color:var(--tx);border-color:var(--line-strong)}
+
+  .badges{display:flex;gap:.55rem;justify-content:center;flex-wrap:wrap;margin-top:1.6rem}
+  .badge{font-size:.78rem;padding:.28rem .85rem;border-radius:999px;
+    border:1px solid var(--line-strong);color:var(--cyan);background:rgba(56,189,248,.07)}
+  .badge.a{color:var(--amber);border-color:rgba(251,191,36,.38);background:rgba(251,191,36,.08)}
+  .badge.g{color:var(--green);border-color:rgba(52,211,153,.38);background:rgba(52,211,153,.08)}
+  .badge.v{color:var(--violet);border-color:rgba(167,139,250,.38);background:rgba(167,139,250,.08)}
+
+  /* ============ KPI ============ */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-top:2.6rem}
+  .kpi{position:relative;overflow:hidden;padding:1.15rem 1.25rem;border-radius:var(--radius);
+    background:linear-gradient(150deg,rgba(13,30,54,.85),rgba(6,16,32,.55));
+    border:1px solid var(--line);box-shadow:var(--shadow)}
+  .kpi::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;
+    background:linear-gradient(90deg,var(--ac,var(--cyan)),transparent)}
+  .kpi::after{content:"";position:absolute;right:-28px;top:-28px;width:96px;height:96px;
+    border-radius:50%;background:var(--ac,var(--cyan));opacity:.10;filter:blur(18px)}
+  .kpi-ic{font-size:1.4rem;opacity:.55;line-height:1}
+  .kpi-val{font-size:1.85rem;font-weight:800;line-height:1.2;margin:.35rem 0 .1rem;
+    font-variant-numeric:tabular-nums;color:var(--ac,var(--cyan))}
+  .kpi-val small{font-size:.9rem;font-weight:600;color:var(--tx);margin-left:.15rem}
+  .kpi-lb{font-size:.79rem;color:var(--tx-dim);letter-spacing:.05em}
+  .kpi-sub{font-size:.74rem;color:var(--tx-faint);margin-top:.25rem;line-height:1.5}
+
+  /* ============ 网格 ============ */
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+
+  /* ============ 研究框架 ============ */
+  .flow{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;counter-reset:st}
+  .stage{position:relative;padding:1.2rem 1.3rem;border-radius:var(--radius);
+    background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
+  .stage-h{display:flex;align-items:center;gap:.6rem;margin-bottom:.85rem}
+  .stage-n{width:26px;height:26px;flex:0 0 26px;border-radius:8px;display:grid;place-items:center;
+    font-size:.8rem;font-weight:800;color:#041018;
+    background:linear-gradient(135deg,var(--cyan),var(--cyan-soft))}
+  .stage:nth-child(2) .stage-n{background:linear-gradient(135deg,var(--violet),#c4b5fd)}
+  .stage:nth-child(3) .stage-n{background:linear-gradient(135deg,var(--green),#6ee7b7)}
+  .stage-t{font-weight:700;font-size:.95rem}
+  .stage ul{list-style:none;display:flex;flex-direction:column;gap:.5rem}
+  .stage li{font-size:.83rem;color:var(--tx-dim);padding-left:1rem;position:relative;line-height:1.6}
+  .stage li::before{content:"";position:absolute;left:0;top:.62rem;width:5px;height:5px;
+    border-radius:50%;background:var(--cyan);opacity:.7}
+  .stage:nth-child(2) li::before{background:var(--violet)}
+  .stage:nth-child(3) li::before{background:var(--green)}
+  .stage li b{color:var(--tx);font-weight:600}
+
+  /* ============ 模式对比 ============ */
+  .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:1rem;align-items:stretch}
+  .vs-mid{display:grid;place-items:center;padding:0 .2rem}
+  .vs-mid span{font-size:.8rem;font-weight:800;letter-spacing:.1em;color:var(--tx-faint);
+    writing-mode:vertical-rl;padding:.7rem .25rem;border-radius:999px;
+    border:1px dashed var(--line-strong);background:rgba(56,189,248,.04)}
+  .cmp-h{display:flex;align-items:center;gap:.55rem;margin-bottom:.9rem;padding-bottom:.7rem;
+    border-bottom:1px solid var(--line)}
+  .cmp-tag{font-size:.72rem;padding:.16rem .55rem;border-radius:6px;font-weight:700}
+  .tag-a{color:var(--amber);background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.34)}
+  .tag-c{color:var(--cyan);background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.34)}
+  .cmp-name{font-weight:800;font-size:1rem}
+  .cmp-code{font-size:.76rem;color:var(--tx-faint);font-variant-numeric:tabular-nums}
+  .cmp-rows{display:flex;flex-direction:column;gap:.72rem}
+  .row{display:grid;grid-template-columns:6.6rem 1fr;gap:.7rem;align-items:center;font-size:.85rem}
+  .row-k{color:var(--tx-faint);font-size:.78rem}
+  .row-v{color:var(--tx)}
+  .row-v em{font-style:normal;font-weight:700}
+  .meter{height:5px;border-radius:99px;background:rgba(255,255,255,.06);margin-top:.35rem;overflow:hidden}
+  .meter i{display:block;height:100%;border-radius:99px}
+
+  /* ============ 风险量表 ============ */
+  .gauge{margin-top:1rem}
+  .gauge-track{position:relative;height:34px;border-radius:8px;overflow:hidden;display:flex;
+    border:1px solid var(--line)}
+  .gauge-track div{display:grid;place-items:center;font-size:.7rem;font-weight:700;color:#04121f}
+  .z-danger{background:linear-gradient(90deg,#fb7185,#f43f5e);flex:40}
+  .z-gray{background:linear-gradient(90deg,#fbbf24,#f59e0b);flex:33.33}
+  .z-safe{background:linear-gradient(90deg,#34d399,#10b981);flex:26.67}
+  .gauge-scale{position:relative;height:26px;margin-top:.1rem}
+  .gauge-scale span{position:absolute;transform:translateX(-50%);font-size:.68rem;
+    color:var(--tx-faint);font-variant-numeric:tabular-nums;top:0}
+  .gauge-scale span::before{content:"";position:absolute;left:50%;top:-6px;width:1px;height:5px;
+    background:var(--line-strong)}
+  .marker{position:relative;height:0}
+  .marker i{position:absolute;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;
+    border:2px solid #0b1a2e;box-shadow:0 0 0 1px currentColor}
+  .marker b{position:absolute;transform:translateX(-50%);font-size:.72rem;font-weight:800;
+    white-space:nowrap;top:10px}
+
+  /* ============ 表格 ============ */
+  .tbl-wrap{border-radius:var(--radius);border:1px solid var(--line);overflow:hidden;
+    background:var(--panel);box-shadow:var(--shadow);backdrop-filter:blur(8px)}
+  .tbl-scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:.87rem;min-width:520px}
+  thead th{
+    background:rgba(56,189,248,.07);color:var(--cyan);font-weight:700;letter-spacing:.04em;
+    text-align:left;padding:.7rem 1rem;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+  tbody td{padding:.66rem 1rem;border-bottom:1px solid rgba(56,189,248,.09);color:var(--tx);vertical-align:top}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr{transition:background .16s}
+  tbody tr:hover{background:rgba(56,189,248,.06)}
+  td.k{color:var(--tx-dim);white-space:nowrap}
+  .ok{color:var(--green);font-weight:700}
+  .warn{color:var(--amber);font-weight:700}
+  .risk{color:var(--red);font-weight:700}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* ============ 看板卡片 ============ */
+  .page-card{position:relative;overflow:hidden}
+  .page-no{position:absolute;right:.9rem;top:.5rem;font-size:2.4rem;font-weight:800;
+    color:rgba(56,189,248,.10);line-height:1}
+  .page-ic{font-size:1.5rem;margin-bottom:.45rem}
+  .page-card h3{font-size:.98rem;color:var(--cyan-soft);margin-bottom:.35rem;font-weight:700}
+  .page-card p{font-size:.83rem;color:var(--tx-dim);line-height:1.65}
+
+  /* ============ 发现卡 ============ */
+  .findings{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem;margin-top:1rem}
+  .find{display:flex;gap:.8rem;padding:1rem 1.1rem;border-radius:12px;
+    background:rgba(8,20,38,.6);border:1px solid var(--line);transition:.2s}
+  .find:hover{border-color:var(--line-strong);background:rgba(12,28,50,.7)}
+  .find-n{flex:0 0 24px;height:24px;border-radius:7px;display:grid;place-items:center;
+    font-size:.75rem;font-weight:800;background:rgba(56,189,248,.14);color:var(--cyan);
+    border:1px solid var(--line-strong)}
+  .find p{font-size:.83rem;color:var(--tx-dim);line-height:1.65}
+  .find b{color:var(--tx)}
+
+  /* ============ 技术栈 ============ */
+  .chips{display:flex;flex-wrap:wrap;gap:.55rem}
+  .chip{padding:.34rem .9rem;border-radius:9px;font-size:.83rem;color:var(--tx);
+    background:rgba(8,20,38,.7);border:1px solid var(--line);transition:.18s}
+  .chip:hover{border-color:var(--line-strong);color:var(--cyan-soft);transform:translateY(-2px)}
+
+  /* ============ 代码 ============ */
+  .code{position:relative;margin-top:.2rem}
+  pre{
+    background:rgba(2,10,24,.9);border:1px solid var(--line);border-radius:12px;
+    padding:1.15rem 1.3rem;overflow-x:auto;font-size:.83rem;line-height:1.85;
+    color:#a5d8ff;font-family:ui-monospace,Consolas,"Courier New",monospace}
+  pre .c{color:#5f7a9c}
+  pre .s{color:#7dd3fc}
+  .copy{position:absolute;top:.6rem;right:.6rem;font-size:.72rem;padding:.24rem .6rem;
+    border-radius:7px;border:1px solid var(--line-strong);background:rgba(12,28,50,.9);
+    color:var(--cyan);cursor:pointer;transition:.18s}
+  .copy:hover{background:rgba(56,189,248,.16)}
+  .copy.done{color:var(--green);border-color:rgba(52,211,153,.5)}
+
+  /* ============ 局限提示 ============ */
+  .note{padding:.95rem 1.1rem;border-radius:12px;font-size:.83rem;color:var(--tx-dim);
+    background:rgba(251,191,36,.06);border:1px solid rgba(251,191,36,.24);display:flex;gap:.6rem}
+  .note .ic{color:var(--amber);flex:0 0 auto}
+  .note b{color:var(--amber)}
+  .note ul{margin:.35rem 0 0 1.05rem;display:flex;flex-direction:column;gap:.25rem}
+
+  /* ============ 页脚 ============ */
+  footer{border-top:1px solid var(--line);margin-top:2rem;padding:2.4rem 0 3rem;
+    background:linear-gradient(180deg,transparent,rgba(56,189,248,.04))}
+  .foot-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:1.6rem;margin-bottom:1.6rem}
+  .foot-h{font-size:.78rem;letter-spacing:.14em;color:var(--cyan);font-weight:700;margin-bottom:.6rem}
+  .foot-grid a{display:block;color:var(--tx-dim);text-decoration:none;font-size:.83rem;
+    padding:.18rem 0;transition:.18s}
+  .foot-grid a:hover{color:var(--cyan);transform:translateX(3px)}
+  .foot-bottom{text-align:center;font-size:.78rem;color:var(--tx-faint);
+    padding-top:1.2rem;border-top:1px solid rgba(56,189,248,.10)}
+
+  .top-btn{position:fixed;right:1.4rem;bottom:1.4rem;z-index:55;width:40px;height:40px;
+    border-radius:11px;border:1px solid var(--line-strong);background:rgba(9,22,42,.92);
+    color:var(--cyan);cursor:pointer;font-size:1rem;display:grid;place-items:center;
+    opacity:0;pointer-events:none;transition:.24s;backdrop-filter:blur(8px)}
+  .top-btn.on{opacity:1;pointer-events:auto}
+  .top-btn:hover{background:rgba(56,189,248,.18)}
+
+  /* ============ 动画 ============ */
+  .rv{opacity:0;transform:translateY(20px);transition:opacity .6s cubic-bezier(.22,.7,.3,1),
+      transform .6s cubic-bezier(.22,.7,.3,1)}
+  .rv.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}
+    html{scroll-behavior:auto}}
+
+  /* ============ 响应式 ============ */
+  @media (max-width:980px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .g3,.flow,.foot-grid{grid-template-columns:1fr}
+    .vs{grid-template-columns:1fr}
+    .vs-mid{padding:.2rem 0}
+    .vs-mid span{writing-mode:horizontal-tb}
+    .findings{grid-template-columns:1fr}
   }
-  .kpi-card::before {
-    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
-    background: linear-gradient(90deg, var(--kpi-accent, #38bdf8), transparent);
+  @media (max-width:760px){
+    .nav-links{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;
+      background:rgba(4,11,22,.97);border-bottom:1px solid var(--line);padding:.6rem;
+      max-height:70vh;overflow-y:auto}
+    .nav-links.open{display:flex}
+    .menu-btn{display:block}
+    .g2{grid-template-columns:1fr}
+    section{padding:2.6rem 0}
+    header{padding:3rem 0 2.2rem}
   }
-  .kpi-icon { position: absolute; top: 0.8rem; right: 1rem; font-size: 1.5rem; opacity: .35; }
-  .kpi-label { color: var(--text-dim); font-size: .78rem; letter-spacing: .08em; }
-  .kpi-value { font-size: 1.5rem; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; }
-  .kpi-delta { font-size: .78rem; color: var(--text-dim); }
-  .kpi-delta b { font-weight: 700; }
-  .up { color: var(--red); } .down { color: var(--green); }
-
-  .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
-  .feature-card { text-align: left; }
-  .feature-icon { font-size: 1.6rem; margin-bottom: 0.4rem; }
-  .feature-card h3 { font-size: 1rem; color: var(--cyan); margin-bottom: 0.4rem; }
-  .feature-card p { font-size: 0.88rem; color: var(--text-dim); }
-
-  /* 对比表 */
-  .cmp-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-  .cmp-card { padding: 1.1rem 1.2rem; }
-  .cmp-card h4 { font-size: 1rem; margin-bottom: 0.6rem; }
-  .cmp-seres { color: var(--amber); border-left: 3px solid var(--amber); padding-left: .5rem; }
-  .cmp-changan { color: var(--cyan); border-left: 3px solid var(--cyan); padding-left: .5rem; }
-  .cmp-card table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-  .cmp-card td { padding: .45rem .5rem; border-bottom: 1px solid var(--line); color: var(--text-main); }
-  .cmp-card td:first-child { color: var(--text-dim); width: 45%; }
-  .cmp-card tr:hover td { background: rgba(56,189,248,.05); }
-
-  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-  th, td { padding: 0.65rem 0.9rem; text-align: left; border-bottom: 1px solid var(--line); }
-  th { color: var(--cyan); font-weight: 600; letter-spacing: 0.03em; }
-  td { color: var(--text-main); }
-  tr:hover td { background: rgba(56,189,248,.05); }
-  .ok { color: var(--green); font-weight: 600; }
-  .warn { color: var(--amber); font-weight: 600; }
-  .risk { color: var(--red); font-weight: 600; }
-  .rank1 { color: var(--green); font-weight: 700; }
-
-  .tech-wrap { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-  .tech {
-    padding: 0.35rem 1rem; border-radius: 8px; font-size: 0.86rem;
-    background: rgba(8,32,62,.6); border: 1px solid var(--line); color: var(--text-main);
-    transition: border-color .18s ease;
-  }
-  .tech:hover { border-color: var(--line-strong); }
-
-  pre {
-    background: rgba(2,14,34,.85); border: 1px solid var(--line); border-radius: 10px;
-    padding: 1rem 1.2rem; overflow-x: auto; font-size: 0.86rem; color: #a5d8ff;
-    font-family: Consolas, "Courier New", monospace;
-  }
-  pre .c { color: var(--text-dim); }
-
-  footer { text-align: center; color: var(--text-dim); font-size: 0.8rem; margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
-  footer a { color: var(--cyan); text-decoration: none; }
-  footer a:hover { text-decoration: underline; }
-
-  @media (max-width: 900px) {
-    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-    .feature-grid { grid-template-columns: 1fr; }
-    .cmp-wrap { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 560px) {
-    .kpi-grid { grid-template-columns: 1fr; }
-    .dash-title { font-size: 1.5rem; }
+  @media (max-width:520px){
+    .kpis{grid-template-columns:1fr}
+    .row{grid-template-columns:1fr;gap:.15rem}
   }
 </style>
 </head>
 <body>
-<div class="container">
 
-  <!-- ========== 头部 ========== -->
+<div class="progress" id="prog"></div>
+
+<nav>
+  <div class="nav-inner">
+    <div class="brand"><span class="brand-dot"></span>FIDAC</div>
+    <button class="menu-btn" id="menuBtn" aria-label="菜单">☰ 目录</button>
+    <div class="nav-links" id="navLinks">
+      <a href="#overview">项目简介</a>
+      <a href="#framework">研究框架</a>
+      <a href="#compare">模式对比</a>
+      <a href="#dashboard">在线看板</a>
+      <a href="#models">模型算法</a>
+      <a href="#forecast">预测评估</a>
+      <a href="#findings">核心结论</a>
+      <a href="#data">数据说明</a>
+      <a href="#start">快速开始</a>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap">
+
+  <!-- ==================== HERO ==================== -->
   <header>
-    <div class="dash-title">🚗 重庆上市车企财务智能预警研究</div>
-    <div class="dash-sub">基于 K-Means 聚类与多模型时序预测 · 赛力斯外部协同 vs 长安自主研发</div>
-    <div class="dash-divider"></div>
-    <div class="repo-badge">
-      <span class="badge">🏆 第六届重庆市大学生企业财务大数据智能决策应用赛</span>
-      <span class="badge warn">📊 8 家 A 股乘用车整车厂</span>
-      <span class="badge">🤖 6 模型时序预测</span>
-      <span class="badge ok">📈 Streamlit 在线看板</span>
+    <div class="eyebrow">🏆 第六届重庆市大学生企业财务大数据智能决策应用赛</div>
+    <h1>重庆上市车企财务智能预警研究</h1>
+    <div class="sub">基于 <b>K-Means 聚类</b>与<b>多模型时序预测</b> · 赛力斯外部协同 vs 长安自主研发</div>
+
+    <div class="question">
+      <span class="q-label">CORE RESEARCH QUESTION</span>
+      代工协同模式（<span class="hl-a">赛力斯</span>）与自主研发模式（<span class="hl">长安</span>），
+      <b>谁的财务风险更高、更不稳定？</b>
+    </div>
+
+    <div class="cta">
+      <a class="btn primary" href="https://ijsywabw6q8r4sn7y66mka.streamlit.app/" target="_blank" rel="noopener">📺 打开在线看板</a>
+      <a class="btn" href="https://github.com/yohoten/fidac" target="_blank" rel="noopener">GitHub 仓库</a>
+      <a class="btn ghost" href="https://gitee.com/yohoten/FIDAC" target="_blank" rel="noopener">Gitee 镜像</a>
+    </div>
+
+    <div class="badges">
+      <span class="badge">🚗 8 家 A 股乘用车整车厂</span>
+      <span class="badge a">📊 2016Q1–2025Q4 · 40 期季度</span>
+      <span class="badge v">🤖 6 模型时序预测</span>
+      <span class="badge g">✅ 2026Q1 样本外回测</span>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi rv" style="--ac:#38bdf8">
+        <div class="kpi-ic">🏭</div>
+        <div class="kpi-val"><span class="cnt" data-to="8">0</span><small> 家</small></div>
+        <div class="kpi-lb">对标车企样本</div>
+        <div class="kpi-sub">赛力斯★ 长安★ 比亚迪 上汽 长城 广汽 江淮 北汽蓝谷</div>
+      </div>
+      <div class="kpi rv" style="--ac:#a78bfa">
+        <div class="kpi-ic">🗓️</div>
+        <div class="kpi-val"><span class="cnt" data-to="40">0</span><small> 期</small></div>
+        <div class="kpi-lb">季度财务数据</div>
+        <div class="kpi-sub">2016Q1–2025Q4，2026Q1 增量用于回测</div>
+      </div>
+      <div class="kpi rv" style="--ac:#fbbf24">
+        <div class="kpi-ic">📈</div>
+        <div class="kpi-val"><span class="cnt" data-to="6">0</span><small> 种</small></div>
+        <div class="kpi-lb">时序预测模型</div>
+        <div class="kpi-sub">Ridge / Prophet / ARIMA / LSTM / 三次指数平滑 / 线性回归</div>
+      </div>
+      <div class="kpi rv" style="--ac:#34d399">
+        <div class="kpi-ic">🧮</div>
+        <div class="kpi-val"><span class="cnt" data-to="18">0</span><small> 项</small></div>
+        <div class="kpi-lb">统一口径财务指标</div>
+        <div class="kpi-sub">配套 6 页 Streamlit 交互式看板</div>
+      </div>
     </div>
   </header>
 
-  <!-- ========== KPI ========== -->
-  <div class="kpi-grid">
-    <div class="kpi-card" style="--kpi-accent:#38bdf8;">
-      <div class="kpi-icon">🏭</div>
-      <div class="kpi-label">对标车企</div>
-      <div class="kpi-value">8 家</div>
-      <div class="kpi-delta">A 股乘用车整车厂</div>
+  <!-- ==================== 项目简介 ==================== -->
+  <section id="overview">
+    <div class="sec-head">
+      <span class="sec-idx">01</span>
+      <h2 class="sec-title">项目简介</h2>
+      <span class="sec-note">研究背景与问题界定</span>
     </div>
-    <div class="kpi-card" style="--kpi-accent:#a78bfa;">
-      <div class="kpi-icon">🗓️</div>
-      <div class="kpi-label">财务数据跨度</div>
-      <div class="kpi-value">2016–2025</div>
-      <div class="kpi-delta">季度 40 期 + 2026Q1 回测</div>
-    </div>
-    <div class="kpi-card" style="--kpi-accent:#fbbf24;">
-      <div class="kpi-icon">📈</div>
-      <div class="kpi-label">预测模型</div>
-      <div class="kpi-value">6 种</div>
-      <div class="kpi-delta">Ridge/Prophet/ARIMA/LSTM/平滑/线性</div>
-    </div>
-    <div class="kpi-card" style="--kpi-accent:#34d399;">
-      <div class="kpi-icon">📺</div>
-      <div class="kpi-label">看板页面</div>
-      <div class="kpi-value">6 页</div>
-      <div class="kpi-delta">总览 / 指标 / 风险 / 预测 / NEV / 图库</div>
-    </div>
-  </div>
-
-  <!-- ========== 项目简介 ========== -->
-  <section>
-    <div class="block-title">📌 项目简介</div>
-    <div class="card desc">
+    <div class="card lead rv">
       <p>
         重庆作为中国西部汽车工业重镇，拥有 <span class="hl">长安汽车（000625）</span>与
-        <span class="hl-amber">赛力斯（601127）</span>两家代表性上市车企。两家企业在新能源转型中采用截然不同的路径：
-        <span class="hl-amber">外部协同</span>（赛力斯 × 华为智选）与
-        <span class="hl">自主研发</span>（长安深蓝/阿维塔/启源）。
+        <span class="hl-a">赛力斯（601127）</span>两家代表性上市车企。两家企业在新能源转型中选择了截然不同的路径：
+        <span class="hl-a">外部协同</span>（赛力斯 × 华为智选，联合研发、技术赋能）与
+        <span class="hl">自主研发</span>（长安 SDA/EPA/CHN 自主技术平台，深蓝 / 阿维塔 / 启源多品牌并进）。
       </p>
-      <p style="margin-top:.6rem;">
-        核心研究问题：<span class="hl">代工协同模式（赛力斯）与自主研发模式（长安），谁的财务风险更高、更不稳定？</span>
-        项目以 <b>8 家 A 股乘用车整车厂</b>为样本，运用 K-Means 聚类、孤立森林、6 模型时序预测、杜邦分析、Z-score、沃尔评分等方法，
-        构建<span class="hl">财务智能预警体系</span>，并配套 6 页 Streamlit 交互式在线看板。
+      <p style="margin-top:.85rem">
+        项目以 <b>8 家 A 股乘用车整车厂</b>为对标样本，整合三大报表与行业 NEV 数据，
+        运用 K-Means 聚类、孤立森林异常检测、6 模型时序预测、杜邦分析、Altman Z-score、沃尔评分与熵权法，
+        构建一套<span class="hl">可复现、可解释、可预警</span>的财务智能决策体系，
+        并以 <b>2026Q1 样本外一步前向回测</b>检验预测可靠性，最终给出差异化的风险对策建议。
+      </p>
+      <div class="g3" style="margin-top:1.3rem;gap:.85rem">
+        <div style="padding:.85rem 1rem;border-radius:12px;background:rgba(56,189,248,.07);border:1px solid var(--line)">
+          <div style="font-size:.76rem;color:var(--tx-faint);letter-spacing:.08em">方法特征</div>
+          <div style="font-size:.88rem;margin-top:.2rem"><span class="hl">无监督 + 时序</span> 双轨并进</div>
+        </div>
+        <div style="padding:.85rem 1rem;border-radius:12px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.22)">
+          <div style="font-size:.76rem;color:var(--tx-faint);letter-spacing:.08em">验证方式</div>
+          <div style="font-size:.88rem;margin-top:.2rem"><span class="hl-a">样本外回测</span> 而非仅拟合优度</div>
+        </div>
+        <div style="padding:.85rem 1rem;border-radius:12px;background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.22)">
+          <div style="font-size:.76rem;color:var(--tx-faint);letter-spacing:.08em">交付形态</div>
+          <div style="font-size:.88rem;margin-top:.2rem"><span class="hl-g">论文 + 看板 + 代码</span> 三位一体</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 研究框架 ==================== -->
+  <section id="framework">
+    <div class="sec-head">
+      <span class="sec-idx">02</span>
+      <h2 class="sec-title">研究框架</h2>
+      <span class="sec-note">三阶段递进：数据 → 模型 → 评价</span>
+    </div>
+    <div class="flow">
+      <div class="stage rv">
+        <div class="stage-h"><span class="stage-n">1</span><span class="stage-t">数据采集层</span></div>
+        <ul>
+          <li>8 家 A 股车企<b>三大报表</b>（2016Q1–2025Q4）</li>
+          <li>2026Q1 增量追加，专供<b>回测验证</b></li>
+          <li>研发投入与<b>销量结构</b>（问界 / 多品牌）</li>
+          <li>CAAM 新能源月度数据库（2016–2025，22 Sheets）</li>
+        </ul>
+      </div>
+      <div class="stage rv">
+        <div class="stage-h"><span class="stage-n">2</span><span class="stage-t">智能决策模型层</span></div>
+        <ul>
+          <li><b>K-Means 聚类</b> → 5 维风险特征分群（K=3）</li>
+          <li><b>孤立森林</b> → 财务异常信号检测</li>
+          <li><b>6 种时序预测</b> → 样本内 R²/sMAPE 排名</li>
+          <li><b>熵权法 + 主观权重</b> → 三方案稳健性对比</li>
+          <li><b>2026Q1 样本外</b>一步前向回测</li>
+        </ul>
+      </div>
+      <div class="stage rv">
+        <div class="stage-h"><span class="stage-n">3</span><span class="stage-t">综合评价与对策</span></div>
+        <ul>
+          <li><b>杜邦分析</b> → ROE 三因素分解（瀑布图）</li>
+          <li><b>沃尔评分</b>（五维预警，百分制）</li>
+          <li><b>Z-score</b>（新能源行业阈值判定）</li>
+          <li>热力图 / 风险雷达 / 四象限散点</li>
+          <li>行业 NEV 与财务<b>联动分析</b>（9 图）</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 模式对比 ==================== -->
+  <section id="compare">
+    <div class="sec-head">
+      <span class="sec-idx">03</span>
+      <h2 class="sec-title">两种经营模式对比</h2>
+      <span class="sec-note">2025 年口径</span>
+    </div>
+    <div class="vs">
+      <div class="card rv">
+        <div class="cmp-h">
+          <span class="cmp-tag tag-a">外部协同</span>
+          <div>
+            <div class="cmp-name">赛力斯</div>
+            <div class="cmp-code">601127 · 华为智选</div>
+          </div>
+        </div>
+        <div class="cmp-rows">
+          <div class="row"><span class="row-k">研发路径</span><span class="row-v">联合研发（华为技术赋能）</span></div>
+          <div class="row"><span class="row-k">核心品牌</span><span class="row-v">AITO 问界（2021 起）</span></div>
+          <div class="row">
+            <span class="row-k">毛利率</span>
+            <span class="row-v"><em style="color:var(--amber)">~29%</em> 高附加值
+              <span class="meter"><i style="width:74%;background:linear-gradient(90deg,#fbbf24,#f59e0b)"></i></span></span>
+          </div>
+          <div class="row">
+            <span class="row-k">资产负债率</span>
+            <span class="row-v"><em style="color:var(--red)">~71%</em> 高杠杆扩张
+              <span class="meter"><i style="width:71%;background:linear-gradient(90deg,#fb7185,#f43f5e)"></i></span></span>
+          </div>
+          <div class="row"><span class="row-k">销量结构</span><span class="row-v"><span class="risk">高度集中 · 问界约 95%</span></span></div>
+        </div>
+      </div>
+
+      <div class="vs-mid"><span>VS</span></div>
+
+      <div class="card rv">
+        <div class="cmp-h">
+          <span class="cmp-tag tag-c">自主研发</span>
+          <div>
+            <div class="cmp-name">长安汽车</div>
+            <div class="cmp-code">000625 · 自主技术平台</div>
+          </div>
+        </div>
+        <div class="cmp-rows">
+          <div class="row"><span class="row-k">研发路径</span><span class="row-v">自主平台（SDA / EPA / CHN）</span></div>
+          <div class="row"><span class="row-k">核心品牌</span><span class="row-v">深蓝、阿维塔、长安启源</span></div>
+          <div class="row">
+            <span class="row-k">毛利率</span>
+            <span class="row-v"><em style="color:var(--cyan)">~16%</em> 规模效应
+              <span class="meter"><i style="width:41%;background:linear-gradient(90deg,#38bdf8,#0ea5e9)"></i></span></span>
+          </div>
+          <div class="row">
+            <span class="row-k">资产负债率</span>
+            <span class="row-v"><em style="color:var(--green)">~60%</em> 相对稳健
+              <span class="meter"><i style="width:60%;background:linear-gradient(90deg,#34d399,#10b981)"></i></span></span>
+          </div>
+          <div class="row"><span class="row-k">销量结构</span><span class="row-v"><span class="ok">多品牌均衡 · 新能源约 26%</span></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Z-score 量表 -->
+    <div class="card rv" style="margin-top:1rem">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.4rem">
+        <div style="font-weight:700;font-size:.92rem">Altman Z-score 判定 <span style="color:var(--tx-faint);font-weight:400;font-size:.78rem">（新能源行业阈值）</span></div>
+        <div style="font-size:.76rem;color:var(--tx-faint)">危险 &lt;1.20 ／ 灰色 1.20–2.20 ／ 安全 &gt;2.20</div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-track">
+          <div class="z-danger">危险区</div>
+          <div class="z-gray">灰色区</div>
+          <div class="z-safe">安全区</div>
+        </div>
+        <div class="gauge-scale">
+          <span style="left:0%">0</span>
+          <span style="left:40%">1.20</span>
+          <span style="left:73.3%">2.20</span>
+          <span style="left:100%">3.0</span>
+        </div>
+        <div class="marker" style="height:44px;margin-top:2px">
+          <i style="left:54.3%;color:var(--amber);background:var(--amber);top:6px"></i>
+          <b style="left:54.3%;color:var(--amber);top:16px">赛力斯 1.63</b>
+          <i style="left:60.7%;color:var(--green);background:var(--green);top:26px"></i>
+          <b style="left:60.7%;color:var(--green);top:36px">长安 1.82</b>
+        </div>
+      </div>
+      <p style="font-size:.82rem;color:var(--tx-dim);margin-top:1.1rem">
+        两家公司均未落入危险区，但<span class="hl-a">赛力斯处于灰色区间</span>——高杠杆扩张叠加单一车型依赖，
+        是其"高评分 + 高风险"并存的结构性来源。
       </p>
     </div>
   </section>
 
-  <!-- ========== 模式对比 ========== -->
-  <section>
-    <div class="block-title">⚖️ 赛力斯 vs 长安：两种经营模式</div>
-    <div class="cmp-wrap">
-      <div class="card cmp-card">
-        <h4 class="cmp-seres">赛力斯 601127 · 外部协同（华为智选）</h4>
+  <!-- ==================== 在线看板 ==================== -->
+  <section id="dashboard">
+    <div class="sec-head">
+      <span class="sec-idx">04</span>
+      <h2 class="sec-title">Streamlit 在线看板</h2>
+      <span class="sec-note">6 个交互式页面 · 已部署至 Streamlit Community Cloud</span>
+    </div>
+    <div class="g3">
+      <div class="card page-card rv"><span class="page-no">01</span>
+        <div class="page-ic">🏠</div><h3>项目总览</h3>
+        <p>研究背景、核心结论速览，以及 8 家车企最新财务快照。</p>
+      </div>
+      <div class="card page-card rv"><span class="page-no">02</span>
+        <div class="page-ic">📊</div><h3>财务指标探索</h3>
+        <p>18 项指标的时间趋势 / 公司横向对比 / 核心指标热力图（双子图）。</p>
+      </div>
+      <div class="card page-card rv"><span class="page-no">03</span>
+        <div class="page-ic">🔬</div><h3>风险评估</h3>
+        <p>K-Means 聚类、孤立森林、Z-score、沃尔评分与杜邦瀑布图。</p>
+      </div>
+      <div class="card page-card rv"><span class="page-no">04</span>
+        <div class="page-ic">🔮</div><h3>时序预测</h3>
+        <p>6 模型预测曲线对比 + 2026Q1 样本外一步前向回测结果。</p>
+      </div>
+      <div class="card page-card rv"><span class="page-no">05</span>
+        <div class="page-ic">🚗</div><h3>行业 NEV 分析</h3>
+        <p>行业景气度、渗透率、季度销量结构，及赛力斯 vs 长安联动关系。</p>
+      </div>
+      <div class="card page-card rv"><span class="page-no">06</span>
+        <div class="page-ic">🖼️</div><h3>预生成图表库</h3>
+        <p>Notebook 与行业分析输出的 14+ 张 PNG 图表集中检索展示。</p>
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:1.3rem">
+      <a class="btn primary" href="https://ijsywabw6q8r4sn7y66mka.streamlit.app/" target="_blank" rel="noopener">📺 立即访问在线看板 →</a>
+    </div>
+  </section>
+
+  <!-- ==================== 模型与算法 ==================== -->
+  <section id="models">
+    <div class="sec-head">
+      <span class="sec-idx">05</span>
+      <h2 class="sec-title">模型与算法设计</h2>
+      <span class="sec-note">每个模型对应一个明确的研究问题</span>
+    </div>
+    <div class="tbl-wrap rv">
+      <div class="tbl-scroll">
         <table>
-          <tr><td>经营模式</td><td>联合研发（华为技术赋能）</td></tr>
-          <tr><td>核心品牌</td><td>AITO 问界（2021 起）</td></tr>
-          <tr><td>毛利率（2025）</td><td>~29%（高附加值）</td></tr>
-          <tr><td>资产负债率（2025）</td><td>~71%（高杠杆扩张）</td></tr>
-          <tr><td>销量结构</td><td class="risk">高度集中（问界 ~95%）</td></tr>
+          <thead><tr><th>模型 / 方法</th><th>输入</th><th>输出</th><th>回答的问题</th></tr></thead>
+          <tbody>
+            <tr><td class="k">Ridge 回归</td><td>季度财务指标（2016–2025）</td><td>未来 4Q 预测 + 残差</td><td>谁在"往下走"？</td></tr>
+            <tr><td class="k">Prophet / ARIMA / LSTM<br>三次指数平滑 / 线性回归</td><td>同 Ridge</td><td>趋势预测（交叉验证）</td><td>与 Ridge 相比谁更优？</td></tr>
+            <tr><td class="k">2026Q1 回测</td><td>训练剔除 2026Q1，预测 1 期</td><td>MAE / sMAPE / 方向命中率</td><td>预测是否可靠？</td></tr>
+            <tr><td class="k">K-Means</td><td>8 家车企 5 维风险向量</td><td>K=3 聚类群组</td><td>各属哪个风险群？</td></tr>
+            <tr><td class="k">孤立森林</td><td>同 K-Means 特征矩阵</td><td>异常得分 + 标签</td><td>谁的异常信号更强？</td></tr>
+            <tr><td class="k">杜邦分析</td><td>利润表 + 资产负债表（年报）</td><td>ROE 三因素分解（瀑布图）</td><td>盈利驱动力差异？</td></tr>
+            <tr><td class="k">Z-score</td><td>财务分析指标（年报）</td><td>Z 值 + 破产风险判定</td><td>是否存在破产风险？</td></tr>
+            <tr><td class="k">沃尔评分</td><td>5 项预警指标 + 分档评分</td><td>百分制综合得分</td><td>财务预警综合排名？</td></tr>
+            <tr><td class="k">熵权法</td><td>R² / sMAPE / σ 方法级指标</td><td>客观权重 + 综合分</td><td>客观赋权下最优模型？</td></tr>
+          </tbody>
         </table>
       </div>
-      <div class="card cmp-card">
-        <h4 class="cmp-changan">长安汽车 000625 · 自主研发</h4>
+    </div>
+
+    <div class="g2" style="margin-top:1rem">
+      <div class="card rv">
+        <div style="font-weight:700;font-size:.92rem;margin-bottom:.6rem;color:var(--cyan-soft)">⚖️ 沃尔评分体系（预警导向）</div>
+        <div class="chips">
+          <span class="chip">毛利率 15</span>
+          <span class="chip">有息负债率 25<span style="color:var(--tx-faint)">（越接近 40% 越好）</span></span>
+          <span class="chip">流动比率 25<span style="color:var(--tx-faint)">（越接近 1.5 倍越好）</span></span>
+          <span class="chip">总资产周转率 15</span>
+          <span class="chip">营收增长率 20<span style="color:var(--tx-faint)">（分档，标准值 30%）</span></span>
+        </div>
+      </div>
+      <div class="card rv">
+        <div style="font-weight:700;font-size:.92rem;margin-bottom:.6rem;color:var(--cyan-soft)">📐 Z-score 阈值设定</div>
+        <p style="font-size:.84rem;color:var(--tx-dim)">
+          采用<span class="hl">新能源行业修正阈值</span>：危险 &lt; 1.20 / 灰色 1.20–2.20 / 安全 &gt; 2.20；
+          对照组为传统制造业口径（1.81 / 2.99）。阈值下调反映整车行业
+          <span class="hl-a">重资产、高杠杆、长周期</span>的资本结构特征。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 预测评估 ==================== -->
+  <section id="forecast">
+    <div class="sec-head">
+      <span class="sec-idx">06</span>
+      <h2 class="sec-title">预测方法对比与回测</h2>
+      <span class="sec-note">样本内排名 ≠ 样本外精度</span>
+    </div>
+
+    <div class="g2">
+      <div class="tbl-wrap rv">
+        <div class="tbl-scroll">
+          <table style="min-width:420px">
+            <thead><tr><th>方法</th><th>35/45/20</th><th>40/40/20</th><th>熵权</th></tr></thead>
+            <tbody>
+              <tr><td class="k">Ridge 回归</td><td class="ok num">1</td><td class="ok num">1</td><td class="ok num">1</td></tr>
+              <tr><td class="k">线性回归</td><td class="num">2</td><td class="num">2</td><td class="num">2</td></tr>
+              <tr><td class="k">Prophet</td><td class="num">3</td><td class="num">3</td><td class="num">3</td></tr>
+              <tr><td class="k">ARIMA</td><td class="num">4</td><td class="num">4</td><td class="num">4</td></tr>
+              <tr><td class="k">LSTM</td><td class="num">5</td><td class="num">5</td><td class="num">5</td></tr>
+              <tr><td class="k">三次指数平滑</td><td class="num">6</td><td class="num">6</td><td class="num">6</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card rv" style="display:flex;flex-direction:column;justify-content:center">
+        <div style="font-weight:700;font-size:.92rem;margin-bottom:.7rem;color:var(--cyan-soft)">🔑 三方案一致的稳健结论</div>
+        <p style="font-size:.86rem;color:var(--tx-dim)">
+          熵权法实测权重：<span class="hl">R² 42.9% / sMAPE 31.5% / σ 25.7%</span>。
+          三种赋权方案下 <span class="hl-g">Ridge 回归均位列第一</span>，排名对权重设定不敏感。
+        </p>
+        <p style="font-size:.86rem;color:var(--tx-dim);margin-top:.7rem">
+          误差指标改用<span class="hl-a">有界的 sMAPE</span> 后，LSTM 与三次指数平滑因毛利率近零产生的
+          巨额 MAPE（2000%+）被有效封顶，排名稳健性显著提升。
+        </p>
+      </div>
+    </div>
+
+    <div class="card rv" style="margin-top:1rem">
+      <div style="font-weight:700;font-size:.95rem;margin-bottom:.9rem">🎯 2026Q1 样本外一步前向回测</div>
+      <div class="g3" style="gap:.85rem">
+        <div style="padding:.9rem 1rem;border-radius:12px;background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.22)">
+          <div style="font-size:.75rem;color:var(--tx-faint);letter-spacing:.08em">MAE 最低</div>
+          <div style="font-size:1.05rem;font-weight:800;margin-top:.15rem" class="hl-g">LSTM 0.041</div>
+          <div style="font-size:.78rem;color:var(--tx-dim);margin-top:.15rem">ARIMA 0.047 次之，Ridge 仅第 5</div>
+        </div>
+        <div style="padding:.9rem 1rem;border-radius:12px;background:rgba(56,189,248,.07);border:1px solid var(--line)">
+          <div style="font-size:.75rem;color:var(--tx-faint);letter-spacing:.08em">可预测性分化</div>
+          <div style="font-size:1.05rem;font-weight:800;margin-top:.15rem" class="hl">资产负债率 MAPE &lt;20%</div>
+          <div style="font-size:.78rem;color:var(--tx-dim);margin-top:.15rem">LSTM/ARIMA 约 8.7%~9.2%，可直接预警</div>
+        </div>
+        <div style="padding:.9rem 1rem;border-radius:12px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.22)">
+          <div style="font-size:.75rem;color:var(--tx-faint);letter-spacing:.08em">方向命中率</div>
+          <div style="font-size:1.05rem;font-weight:800;margin-top:.15rem" class="hl-a">Prophet / 线性 / 平滑 0.75</div>
+          <div style="font-size:.78rem;color:var(--tx-dim);margin-top:.15rem">LSTM / ARIMA / Ridge 为 0.50</div>
+        </div>
+      </div>
+      <div class="note" style="margin-top:1rem">
+        <span class="ic">⚠️</span>
+        <div>
+          <b>方法论警示：</b>综合分衡量的是<u>拟合优度</u>，不等于<u>预测精度</u>。
+          样本内"Ridge 最优"在样本外被证伪——实际部署应以回测结果（LSTM / ARIMA）为准。
+        </div>
+      </div>
+    </div>
+
+    <!-- ROE 走势 -->
+    <div class="card rv" style="margin-top:1rem">
+      <div style="font-weight:700;font-size:.95rem;margin-bottom:.3rem">📉 杜邦 ROE 走势（2023 → 2025）</div>
+      <div style="font-size:.78rem;color:var(--tx-faint);margin-bottom:.6rem">赛力斯大起大落 vs 长安持续下行</div>
+      <svg viewBox="0 0 600 230" style="width:100%;height:auto;display:block" role="img" aria-label="ROE 走势对比图">
+        <defs>
+          <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fbbf24" stop-opacity=".22"/>
+            <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <line x1="60" y1="105" x2="580" y2="105" stroke="rgba(56,189,248,.35)" stroke-width="1" stroke-dasharray="4 4"/>
+        <text x="52" y="109" fill="#61789e" font-size="10" text-anchor="end">0%</text>
+        <line x1="60" y1="30" x2="580" y2="30" stroke="rgba(56,189,248,.10)" stroke-width="1"/>
+        <text x="52" y="34" fill="#61789e" font-size="10" text-anchor="end">45%</text>
+        <line x1="60" y1="180" x2="580" y2="180" stroke="rgba(56,189,248,.10)" stroke-width="1"/>
+        <text x="52" y="184" fill="#61789e" font-size="10" text-anchor="end">-45%</text>
+
+        <polyline points="90,165.7 300,40.5 510,80" fill="none" stroke="#fbbf24" stroke-width="2.6"
+                  stroke-linejoin="round" stroke-linecap="round"/>
+        <polyline points="90,83 300,91.7 510,98.2" fill="none" stroke="#38bdf8" stroke-width="2.6"
+                  stroke-linejoin="round" stroke-linecap="round"/>
+
+        <circle cx="90" cy="165.7" r="4.5" fill="#fbbf24"/><circle cx="300" cy="40.5" r="4.5" fill="#fbbf24"/><circle cx="510" cy="80" r="4.5" fill="#fbbf24"/>
+        <circle cx="90" cy="83" r="4.5" fill="#38bdf8"/><circle cx="300" cy="91.7" r="4.5" fill="#38bdf8"/><circle cx="510" cy="98.2" r="4.5" fill="#38bdf8"/>
+
+        <text x="90" y="183" fill="#fbbf24" font-size="10.5" text-anchor="middle">-36.4%</text>
+        <text x="300" y="30" fill="#fbbf24" font-size="10.5" text-anchor="middle" font-weight="700">38.7%</text>
+        <text x="510" y="70" fill="#fbbf24" font-size="10.5" text-anchor="middle">15.0%</text>
+        <text x="90" y="76" fill="#38bdf8" font-size="10.5" text-anchor="middle">13.2%</text>
+        <text x="300" y="107" fill="#38bdf8" font-size="10.5" text-anchor="middle">8.0%</text>
+        <text x="510" y="113" fill="#38bdf8" font-size="10.5" text-anchor="middle">4.1%</text>
+
+        <text x="90" y="215" fill="#8ba3c7" font-size="11" text-anchor="middle">2023</text>
+        <text x="300" y="215" fill="#8ba3c7" font-size="11" text-anchor="middle">2024</text>
+        <text x="510" y="215" fill="#8ba3c7" font-size="11" text-anchor="middle">2025</text>
+      </svg>
+      <div style="display:flex;gap:1.2rem;justify-content:center;font-size:.78rem;margin-top:.5rem;flex-wrap:wrap">
+        <span><span style="display:inline-block;width:16px;height:3px;background:#fbbf24;vertical-align:middle;margin-right:.35rem"></span>赛力斯 601127</span>
+        <span><span style="display:inline-block;width:16px;height:3px;background:#38bdf8;vertical-align:middle;margin-right:.35rem"></span>长安汽车 000625</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 核心结论 ==================== -->
+  <section id="findings">
+    <div class="sec-head">
+      <span class="sec-idx">07</span>
+      <h2 class="sec-title">核心结论</h2>
+      <span class="sec-note">赛力斯（代工协同） vs 长安（自主研发）</span>
+    </div>
+    <div class="tbl-wrap rv">
+      <div class="tbl-scroll">
         <table>
-          <tr><td>经营模式</td><td>自主技术平台（SDA/EPA/CHN）</td></tr>
-          <tr><td>核心品牌</td><td>深蓝、阿维塔、长安启源</td></tr>
-          <tr><td>毛利率（2025）</td><td>~16%（规模效应）</td></tr>
-          <tr><td>资产负债率（2025）</td><td>~60%（相对稳健）</td></tr>
-          <tr><td>销量结构</td><td class="ok">多品牌均衡（新能源 ~26%）</td></tr>
+          <thead><tr><th>维度</th><th>赛力斯 · 代工协同</th><th>长安汽车 · 自主研发</th></tr></thead>
+          <tbody>
+            <tr><td class="k">K-Means 聚类</td><td class="ok">稳健群</td><td class="ok">稳健群</td></tr>
+            <tr><td class="k">孤立森林异常</td><td>正常（得分 0.166）</td><td>正常（得分 0.160）</td></tr>
+            <tr><td class="k">沃尔评分（修正）</td><td class="ok">第 1 名 · 90.4 分</td><td>第 5 名 · 78.4 分</td></tr>
+            <tr><td class="k">Z-score（新能源阈值）</td><td class="warn">1.63 · 灰色区</td><td class="ok">1.82 · 安全区</td></tr>
+            <tr><td class="k">杜邦 ROE 2023→2024</td><td class="ok">-36.4% → 38.7%<br><span style="font-weight:400;color:var(--tx-dim);font-size:.8rem">净利率 +46.7pp 驱动</span></td>
+                <td class="risk">13.2% → 8.0%<br><span style="font-weight:400;color:var(--tx-dim);font-size:.8rem">净利率 -5.2pp 拖累</span></td></tr>
+            <tr><td class="k">杜邦 ROE 2024→2025</td><td class="risk">38.7% → 15.0%<br><span style="font-weight:400;color:var(--tx-dim);font-size:.8rem">杠杆 -17.8pp 拖累</span></td>
+                <td class="risk">8.0% → 4.1%<br><span style="font-weight:400;color:var(--tx-dim);font-size:.8rem">净利率 -3.9pp 拖累</span></td></tr>
+            <tr><td class="k">样本内预测最优</td><td colspan="2">Ridge 回归（三种权重方案均第一）</td></tr>
+            <tr><td class="k">样本外回测最优</td><td colspan="2">LSTM / ARIMA（MAE 最低）</td></tr>
+            <tr><td class="k">销量结构风险</td><td class="risk">高度集中（问界约 95%）</td><td class="ok">多品牌均衡（新能源约 26%）</td></tr>
+          </tbody>
         </table>
       </div>
     </div>
+
+    <div class="findings">
+      <div class="find rv"><span class="find-n">1</span><p>
+        <b>赛力斯"高评分 + 高风险"并存。</b>沃尔评分第 1 名源于营收增长突出，但 Z-score 落灰色区，
+        高杠杆叠加问界单车依赖；2024 扭亏由净利率驱动，2025 回落则由杠杆去化主导。</p></div>
+      <div class="find rv"><span class="find-n">2</span><p>
+        <b>长安稳健但转型偏慢。</b>连续两年 ROE 下行均由净利率拖累，规模效应尚未兑现，
+        新能源渗透率（约 26%）落后于行业节奏。</p></div>
+      <div class="find rv"><span class="find-n">3</span><p>
+        <b>样本内最优 ≠ 样本外最优。</b>Ridge 综合分第一，但回测显示 LSTM / ARIMA 的 MAE 更低；
+        模型选型须以样本外回测为准。</p></div>
+      <div class="find rv"><span class="find-n">4</span><p>
+        <b>预测能力应分层使用。</b>资产负债率 MAPE &lt;20% 可用于精确预警；
+        毛利率 2026Q1 近零（赛力斯 -0.46%、长安 -0.06%），仅作方向判断。</p></div>
+    </div>
   </section>
 
-  <!-- ========== 看板功能 ========== -->
-  <section>
-    <div class="block-title">🖥️ Streamlit 看板（6 页）</div>
-    <div class="feature-grid">
-      <div class="card feature-card">
-        <div class="feature-icon">🏠</div>
-        <h3>项目总览</h3>
-        <p>研究背景、核心结论、8 家车企最新财务快照。</p>
+  <!-- ==================== 数据说明 ==================== -->
+  <section id="data">
+    <div class="sec-head">
+      <span class="sec-idx">08</span>
+      <h2 class="sec-title">数据说明</h2>
+      <span class="sec-note">来源、范围与样本</span>
+    </div>
+    <div class="g3">
+      <div class="card rv">
+        <div style="font-size:.78rem;color:var(--tx-faint);letter-spacing:.1em">数据源</div>
+        <p style="font-size:.86rem;margin-top:.4rem">
+          <span class="hl">AkShare</span>（A 股交易所披露，会计准则统一）<br>
+          <span class="hl">CAAM</span> 中国汽车工业协会新能源月度量价数据
+        </p>
       </div>
-      <div class="card feature-card">
-        <div class="feature-icon">📊</div>
-        <h3>财务指标探索</h3>
-        <p>18 项指标时间趋势 / 公司对比 / 热力图（双子图）。</p>
+      <div class="card rv">
+        <div style="font-size:.78rem;color:var(--tx-faint);letter-spacing:.1em">时间范围</div>
+        <p style="font-size:.86rem;margin-top:.4rem">
+          财务 <span class="hl">2016Q1–2025Q4</span>（2026Q1 增量用于回测）<br>
+          销量 2023–2026 ／ NEV 行业 2016–2025
+        </p>
       </div>
-      <div class="card feature-card">
-        <div class="feature-icon">🔬</div>
-        <h3>风险评估</h3>
-        <p>K-Means 聚类、孤立森林、Z-score、沃尔评分、杜邦瀑布图。</p>
+      <div class="card rv">
+        <div style="font-size:.78rem;color:var(--tx-faint);letter-spacing:.1em">原始格式</div>
+        <p style="font-size:.86rem;margin-top:.4rem">
+          每家 <span class="hl">*_财务数据.xlsx</span> 含 7+ Sheets：
+          资产负债表 / 利润表 / 现金流量表 / 财务分析指标 / 质量校验等
+        </p>
       </div>
-      <div class="card feature-card">
-        <div class="feature-icon">🔮</div>
-        <h3>时序预测</h3>
-        <p>6 模型预测对比 + 2026Q1 样本外一步前向回测。</p>
-      </div>
-      <div class="card feature-card">
-        <div class="feature-icon">🚗</div>
-        <h3>行业 NEV 分析</h3>
-        <p>行业景气度、渗透率、季度销量结构、赛力斯 vs 长安联动。</p>
-      </div>
-      <div class="card feature-card">
-        <div class="feature-icon">🖼️</div>
-        <h3>预生成图表库</h3>
-        <p>Notebook / 行业分析输出的 14+ PNG 图表集中展示。</p>
+    </div>
+    <div class="card rv" style="margin-top:1rem">
+      <div style="font-size:.78rem;color:var(--tx-faint);letter-spacing:.1em;margin-bottom:.6rem">8 家对标车企（A 股乘用车整车）</div>
+      <div class="chips">
+        <span class="chip" style="color:var(--amber);border-color:rgba(251,191,36,.35)">★ 赛力斯 601127</span>
+        <span class="chip" style="color:var(--cyan);border-color:rgba(56,189,248,.35)">★ 长安汽车 000625</span>
+        <span class="chip">比亚迪</span><span class="chip">上汽集团</span>
+        <span class="chip">长城汽车</span><span class="chip">广汽集团</span>
+        <span class="chip">江淮汽车</span><span class="chip">北汽蓝谷</span>
       </div>
     </div>
   </section>
 
-  <!-- ========== 模型与算法 ========== -->
-  <section>
-    <div class="block-title">🤖 模型与算法</div>
-    <div class="card">
-      <table>
-        <thead><tr><th>模型</th><th>用途</th><th>关键输出</th></tr></thead>
-        <tbody>
-          <tr><td>Ridge 回归</td><td>季度财务指标预测</td><td class="ok">样本内综合分第一</td></tr>
-          <tr><td>Prophet / ARIMA / LSTM / 三次指数平滑 / 线性回归</td><td>多模型对比</td><td>趋势预测 + 交叉验证</td></tr>
-          <tr><td>2026Q1 回测</td><td>样本外一步前向</td><td class="warn">LSTM/ARIMA MAE 最低</td></tr>
-          <tr><td>K-Means</td><td>5 维风险特征聚类</td><td>K=3 风险群组</td></tr>
-          <tr><td>孤立森林</td><td>财务异常检测</td><td>异常得分 + 标签</td></tr>
-          <tr><td>杜邦分析</td><td>ROE 因素分解</td><td>瀑布图 + 驱动归因</td></tr>
-          <tr><td>Z-score（新能源阈值）</td><td>破产风险判定</td><td>危险 &lt;1.20 / 灰色 1.20–2.20 / 安全 &gt;2.20</td></tr>
-          <tr><td>沃尔评分</td><td>5 项预警指标百分制</td><td>综合预警排名</td></tr>
-          <tr><td>熵权法</td><td>R²/sMAPE/σ 客观赋权</td><td>实测 42.9/31.5/25.7</td></tr>
-        </tbody>
-      </table>
+  <!-- ==================== 技术栈 ==================== -->
+  <section id="stack">
+    <div class="sec-head">
+      <span class="sec-idx">09</span>
+      <h2 class="sec-title">技术栈</h2>
+      <span class="sec-note">可选依赖均带自动回退</span>
     </div>
-  </section>
-
-  <!-- ========== 核心结论 ========== -->
-  <section>
-    <div class="block-title">🎯 核心结论</div>
-    <div class="card">
-      <table>
-        <thead><tr><th>维度</th><th>赛力斯（代工协同）</th><th>长安汽车（自主研发）</th></tr></thead>
-        <tbody>
-          <tr><td>K-Means 聚类</td><td class="ok">稳健群</td><td class="ok">稳健群</td></tr>
-          <tr><td>孤立森林异常</td><td>正常（0.166）</td><td>正常（0.160）</td></tr>
-          <tr><td>沃尔评分（修正）</td><td class="rank1">第 1 名（90.4 分）</td><td>第 5 名（78.4 分）</td></tr>
-          <tr><td>Z-score（新能源阈值）</td><td class="warn">1.63（灰色区）</td><td class="ok">1.82（安全区）</td></tr>
-          <tr><td>杜邦 ROE（2023→2024）</td><td class="ok">-36.4% → 38.7%</td><td class="risk">13.2% → 8.0%</td></tr>
-          <tr><td>杜邦 ROE（2024→2025）</td><td class="risk">38.7% → 15.0%</td><td class="risk">8.0% → 4.1%</td></tr>
-          <tr><td>样本内预测最优</td><td colspan="2">Ridge 回归（综合分第一）</td></tr>
-          <tr><td>样本外回测最优</td><td colspan="2">LSTM / ARIMA（MAE 最低）</td></tr>
-        </tbody>
-      </table>
-      <p style="margin-top:1rem; font-size:.88rem; color:var(--text-dim);">
-        💡 <b>关键发现：</b>① 赛力斯沃尔评分高但 Z-score 落灰色区（高杠杆 + 问界集中风险）；② 长安稳健但转型偏慢，ROE 连续由净利率拖累；
-        ③ 样本内"Ridge 最优"≠样本外精度最高——回测显示 LSTM/ARIMA 更优；④ 预测分层：资产负债率可精确预警（MAPE&lt;20%），毛利率仅作方向判断。
+    <div class="card rv">
+      <div class="chips">
+        <span class="chip">Python 3</span><span class="chip">pandas</span><span class="chip">numpy</span>
+        <span class="chip">AkShare</span><span class="chip">scikit-learn</span><span class="chip">Prophet</span>
+        <span class="chip">statsmodels · ARIMA</span><span class="chip">LSTM · torch</span>
+        <span class="chip">openpyxl</span><span class="chip">matplotlib</span><span class="chip">plotly</span>
+        <span class="chip">Streamlit</span><span class="chip">LaTeX（中文模板）</span>
+      </div>
+      <p style="font-size:.82rem;color:var(--tx-faint);margin-top:.9rem">
+        容错设计：Prophet 未安装 → 回退线性回归；statsmodels 缺失 → ARIMA / 三次指数平滑回退；
+        torch 缺失 → LSTM 使用 NumPy 实现。任一可选依赖失效均不影响主流程运行。
       </p>
     </div>
   </section>
 
-  <!-- ========== 技术栈 ========== -->
-  <section>
-    <div class="block-title">🧰 技术栈</div>
-    <div class="tech-wrap">
-      <span class="tech">Python 3</span>
-      <span class="tech">pandas</span>
-      <span class="tech">numpy</span>
-      <span class="tech">AkShare</span>
-      <span class="tech">scikit-learn</span>
-      <span class="tech">Prophet</span>
-      <span class="tech">statsmodels (ARIMA)</span>
-      <span class="tech">LSTM (torch)</span>
-      <span class="tech">openpyxl</span>
-      <span class="tech">matplotlib</span>
-      <span class="tech">plotly</span>
-      <span class="tech">Streamlit</span>
-      <span class="tech">LaTeX</span>
+  <!-- ==================== 快速开始 ==================== -->
+  <section id="start">
+    <div class="sec-head">
+      <span class="sec-idx">10</span>
+      <h2 class="sec-title">快速开始</h2>
+      <span class="sec-note">四条命令跑通全流程</span>
     </div>
-  </section>
-
-  <!-- ========== 快速开始 ========== -->
-  <section>
-    <div class="block-title">🚀 快速开始</div>
-    <div class="card">
-<pre><span class="c"># 1. 克隆仓库</span>
+    <div class="code rv">
+      <button class="copy" id="copyBtn">复制</button>
+<pre id="codeBlock"><span class="c"># 1) 克隆仓库</span>
 git clone git@github.com:yohoten/fidac.git
-cd FIDAC
+<span class="s">cd</span> FIDAC
 
-<span class="c"># 2. 安装依赖（阿里云镜像加速）</span>
+<span class="c"># 2) 创建虚拟环境并安装依赖（阿里云镜像加速）</span>
 python -m venv .venv &amp;&amp; .venv\Scripts\activate
 pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
 
-<span class="c"># 3. 启动 Streamlit 看板（6 页）</span>
+<span class="c"># 3) 启动 6 页 Streamlit 看板 → http://localhost:8501</span>
 streamlit run streamlit_app.py
-<span class="c"># 浏览器打开 http://localhost:8501</span>
 
-<span class="c"># 4. 或打开主 Notebook 复现全部分析</span>
+<span class="c"># 4) 或打开主 Notebook，按六章顺序复现全部分析</span>
 jupyter notebook 基于K-Means聚类与多模型时序预测的重庆上市车企财务智能预警研究.ipynb</pre>
     </div>
-  </section>
 
-  <!-- ========== 目录结构 ========== -->
-  <section>
-    <div class="block-title">📁 目录结构</div>
-    <div class="card">
-<pre>FIDAC/
-├── <span class="c">README.md</span>                                    <span class="c"># 项目说明（12 章）</span>
-├── <span class="c">基于K-Means聚类与多模型时序预测的重庆上市车企财务智能预警研究.ipynb</span>
-├── <span class="c">streamlit_app.py</span>                            <span class="c"># 6 页 Streamlit 看板</span>
-├── <span class="c">DEPLOY.md</span>                                  <span class="c"># 在线部署指南</span>
-├── <span class="c">lib/financial_metrics.py</span>                    <span class="c"># 统一指标/预测/评分库</span>
-├── <span class="c">data/</span>                                      <span class="c"># 8 家财务 + NEV 行业数据</span>
-├── <span class="c">work/</span>                                      <span class="c"># 独立运行脚本</span>
-├── <span class="c">reports/pictures/</span>                           <span class="c"># 14+ 分析图表</span>
-├── <span class="c">dosc/</span>                                      <span class="c"># 竞赛手册 / 报告</span>
-├── <span class="c">templates/latex_chinese/</span>                    <span class="c"># 中文 LaTeX 模板</span>
-└── <span class="c">index.html</span>                                 <span class="c"># 本介绍页</span></pre>
+    <div class="note rv" style="margin-top:1rem">
+      <span class="ic">⚠️</span>
+      <div>
+        <b>已知问题与局限</b>
+        <ul>
+          <li><b>Prophet / CmdStan（Windows）</b>：需将 <code>tbb.dll</code> 复制至 <code>prophet/stan_model/</code>；失败时自动回退线性回归。</li>
+          <li><b>小样本过拟合</b>：约 38 期样本下 LSTM / 三次指数平滑样本外不稳定，后者不建议作主力模型。</li>
+          <li><b>毛利率近零</b>：MAPE 失去统计意义，务必改用 MAE / sMAPE / 方向命中率评估。</li>
+          <li><b>单点回测</b>：2026Q1 仅一个时点，后续建议扩展为滚动窗口回测。</li>
+        </ul>
+      </div>
     </div>
   </section>
 
-  <!-- ========== 页脚 ========== -->
-  <footer>
-    <p>第六届重庆市大学生企业财务大数据智能决策应用赛 · 2026 年 9 月 · 重庆师范大学</p>
-    <p>
-      <a href="https://github.com/yohoten/fidac">GitHub</a> ·
-      <a href="https://gitee.com/yohoten/FIDAC">Gitee</a> ·
-      Streamlit Community Cloud 在线看板
-    </p>
-  </footer>
+  <!-- ==================== 目录结构 ==================== -->
+  <section id="tree">
+    <div class="sec-head">
+      <span class="sec-idx">11</span>
+      <h2 class="sec-title">目录结构</h2>
+      <span class="sec-note">核心文件一览</span>
+    </div>
+    <div class="code rv">
+<pre>FIDAC/
+├── <span class="c">README.md</span>                          <span class="c"># 项目说明（12 章）</span>
+├── <span class="c">基于K-Means聚类与多模型时序预测的重庆上市车企财务智能预警研究.ipynb</span>   <span class="c"># ★ 主 Notebook（六章）</span>
+├── <span class="c">基于K-Means聚类与多模型时序预测的重庆上市车企财务智能预警研究.pdf</span>     <span class="c"># 研究论文</span>
+├── <span class="c">streamlit_app.py</span>                  <span class="c"># ★ 6 页 Streamlit 看板</span>
+├── <span class="c">requirements.txt</span>                  <span class="c"># Python 依赖</span>
+├── <span class="c">DEPLOY.md</span>                         <span class="c"># 在线部署指南</span>
+├── <span class="c">lib/financial_metrics.py</span>          <span class="c"># 统一指标/预测/评分/读取库</span>
+├── <span class="c">data/</span>                             <span class="c"># 8 家财务 + NEV 行业数据（22 Sheets）</span>
+├── <span class="c">work/</span>                             <span class="c"># 独立运行脚本（K-Means/Prophet/NEV/回测）</span>
+├── <span class="c">reports/</span>                          <span class="c"># pictures / nb_charts / nev_industry_analysis</span>
+├── <span class="c">dosc/</span>                             <span class="c"># 竞赛手册 / 报告 / 代码附录</span>
+├── <span class="c">templates/latex_chinese/</span>          <span class="c"># 中文 LaTeX 模板</span>
+└── <span class="c">index.html</span>                        <span class="c"># 本介绍页</span></pre>
+    </div>
+  </section>
 
 </div>
+
+<!-- ==================== 页脚 ==================== -->
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <div class="foot-h">关于本项目</div>
+        <p style="font-size:.83rem;color:var(--tx-dim)">
+          第六届重庆市大学生企业财务大数据智能决策应用赛参赛作品。<br>
+          重庆师范大学 · 2026 年 9 月 · 项目启动 2026-07-25
+        </p>
+      </div>
+      <div>
+        <div class="foot-h">在线资源</div>
+        <a href="https://ijsywabw6q8r4sn7y66mka.streamlit.app/" target="_blank" rel="noopener">📺 Streamlit 在线看板</a>
+        <a href="https://www.heywhale.com/mw/project/6a84a300bbb121320df97dcd" target="_blank" rel="noopener">🐳 Heywhale 在线运行</a>
+      </div>
+      <div>
+        <div class="foot-h">代码与文档</div>
+        <a href="https://github.com/yohoten/fidac" target="_blank" rel="noopener">GitHub · yohoten/fidac</a>
+        <a href="https://gitee.com/yohoten/FIDAC" target="_blank" rel="noopener">Gitee · yohoten/FIDAC</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      FIDAC · 财务智能决策分析中心 ｜ 基于 K-Means 聚类与多模型时序预测的重庆上市车企财务智能预警研究
+    </div>
+  </div>
+</footer>
+
+<button class="top-btn" id="topBtn" aria-label="回到顶部">↑</button>
+
+<script>
+(function(){
+  "use strict";
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* 滚动进度条 */
+  var prog = document.getElementById('prog');
+  function onScroll(){
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    prog.style.width = (h > 0 ? (window.scrollY / h) * 100 : 0) + '%';
+    document.getElementById('topBtn').classList.toggle('on', window.scrollY > 500);
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  /* 回到顶部 */
+  document.getElementById('topBtn').addEventListener('click', function(){
+    window.scrollTo({top:0, behavior: reduce ? 'auto' : 'smooth'});
+  });
+
+  /* 移动端菜单 */
+  var btn = document.getElementById('menuBtn'), links = document.getElementById('navLinks');
+  btn.addEventListener('click', function(){ links.classList.toggle('open'); });
+  links.addEventListener('click', function(e){ if(e.target.tagName === 'A') links.classList.remove('open'); });
+
+  /* 滚动揭示 */
+  var items = document.querySelectorAll('.rv');
+  if (reduce || !('IntersectionObserver' in window)) {
+    items.forEach(function(el){ el.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, {threshold:.12, rootMargin:'0px 0px -40px 0px'});
+    items.forEach(function(el, i){
+      el.style.transitionDelay = Math.min(i % 4, 3) * 60 + 'ms';
+      io.observe(el);
+    });
+  }
+
+  /* KPI 数字滚动 */
+  var counters = document.querySelectorAll('.cnt');
+  function runCount(el){
+    var to = parseFloat(el.getAttribute('data-to'));
+    if (reduce) { el.textContent = to; return; }
+    var start = performance.now(), dur = 900;
+    (function step(now){
+      var p = Math.min((now - start) / dur, 1);
+      el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(step);
+    })(start);
+  }
+  if ('IntersectionObserver' in window) {
+    var co = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (en.isIntersecting) { runCount(en.target); co.unobserve(en.target); }
+      });
+    }, {threshold:.6});
+    counters.forEach(function(el){ co.observe(el); });
+  } else {
+    counters.forEach(runCount);
+  }
+
+  /* 导航高亮 */
+  var navA = Array.prototype.slice.call(links.querySelectorAll('a'));
+  var secs = navA.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  if ('IntersectionObserver' in window) {
+    var so = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (!en.isIntersecting) return;
+        var i = secs.indexOf(en.target);
+        if (i < 0) return;
+        navA.forEach(function(a){ a.classList.remove('active'); });
+        navA[i].classList.add('active');
+      });
+    }, {rootMargin:'-30% 0px -60% 0px'});
+    secs.forEach(function(s){ if (s) so.observe(s); });
+  }
+
+  /* 复制代码 */
+  var cb = document.getElementById('copyBtn'), block = document.getElementById('codeBlock');
+  cb.addEventListener('click', function(){
+    var txt = block.innerText;
+    var done = function(){
+      cb.textContent = '已复制'; cb.classList.add('done');
+      setTimeout(function(){ cb.textContent = '复制'; cb.classList.remove('done'); }, 1800);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done, fallback);
+    } else { fallback(); }
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch(e) { cb.textContent = '复制失败'; }
+      document.body.removeChild(ta);
+    }
+  });
+})();
+</script>
 </body>
 </html>
