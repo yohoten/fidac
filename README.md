@@ -285,7 +285,7 @@ streamlit run streamlit_app.py        # 浏览器访问 http://localhost:8501
 
 ## 十一、近期优化记录
 
-- **2026-07-25**：项目启动（竞赛：2026 年 9 月，重庆师范大学）。
+- **2026-07-25**：项目启动（竞赛：2026 年 9 月）
 - **2026-07-29**：Notebook Bug 修复 + Prophet 导入保护 + 杜邦双子图 + 季度趋势 + 四象限散点图 + MAPE 增量采集脚本 + 字体警告消除。
 - **2026-07-30**：新增 CAAM NEV 月度数据 + 行业销量分析模块 + 行业分析图表。
 - **2026-08-xx（重构）**：
@@ -303,6 +303,7 @@ streamlit run streamlit_app.py        # 浏览器访问 http://localhost:8501
 ## 十二、已知问题
 
 1. **Prophet/CmdStan**：Windows 下需 `tbb.dll` 与 `prophet_model.bin` 同目录。若报 `code '3221225785'`，执行：
+   
    ```bash
    copy ".venv\Lib\site-packages\prophet\stan_model\cmdstan-2.37.0\stan\lib\stan_math\lib\tbb\tbb.dll" ".venv\Lib\site-packages\prophet\stan_model\"
    ```
@@ -311,6 +312,3 @@ streamlit run streamlit_app.py        # 浏览器访问 http://localhost:8501
 3. **毛利率近零**：MAPE 无统计意义，务必用 MAE/sMAPE/方向命中率评估。
 4. **单点回测局限**：2026Q1 仅一个时点，建议后续扩展为滚动窗口回测。
 
----
-
-*项目启动：2026-07-25 ｜ 竞赛日期：2026 年 9 月（暂定）｜ 重庆师范大学*
